@@ -159,6 +159,34 @@ def latex_polos(polos):
     )
 
 
+def eh_numerico(expr):
+    """Verdadeiro quando a expressão não contém nenhuma variável livre."""
+    return not sp.sympify(expr).free_symbols
+
+
+def fmt_num(expr, casas=6):
+    """Mostra só o valor numérico quando não há variáveis; senão mantém a forma exata."""
+    if eh_numerico(expr):
+        return sp.latex(sp.N(expr, casas))
+    return sp.latex(expr)
+
+
+def mostrar_valor(nome, expr, casas=6):
+    """Escreve `nome = expr`, com aproximação quando expr é puramente numérica."""
+    if eh_numerico(expr):
+        st.latex(nome + r" \approx " + fmt_num(expr, casas))
+    else:
+        st.latex(nome + " = " + sp.latex(expr))
+
+
+def mostrar_matriz_num(nome, M, casas=6):
+    """Matriz sem variáveis aparece só como aproximação numérica."""
+    if all(eh_numerico(v) for v in M):
+        st.latex(nome + r" \approx " + latex_matriz(sp.N(M, casas)))
+    else:
+        mostrar_matriz(nome, M)
+
+
 # ---------------------------------------------------------------------------
 # 3. BLOCOS DE APRESENTAÇÃO
 # ---------------------------------------------------------------------------
@@ -169,15 +197,13 @@ def bloco_discretizacao(A, B, C, T):
                "G é a exponencial de matriz calculada em A*T.")
     G, H = discretizar(A, B, T)
     mostrar_matriz("e^{At}", sp.exp(A * t))
-    mostrar_matriz("G(T)", G)
-    st.latex(r"G(T) \approx " + latex_matriz(sp.N(G, 6)))
+    mostrar_matriz_num("G(T)", G)
 
     passo(2, "Matriz H(T) = integral de e^{At} B")
     st.caption("Integramos a resposta ao impulso no intervalo de amostragem. "
                "A integral direta evita a inversa de A, que é singular neste exercício.")
     st.latex(r"H(T)=\int_0^T e^{At}B\,dt=\left(\int_0^T e^{At}\,dt\right)B")
-    mostrar_matriz("H(T)", H)
-    st.latex(r"H(T) \approx " + latex_matriz(sp.N(H, 6)))
+    mostrar_matriz_num("H(T)", H)
 
     passo(3, "Conferência do mapeamento dos pólos")
     st.caption("Na amostragem, um pólo contínuo s vai para z = e^{sT}. "
@@ -199,18 +225,18 @@ def bloco_seguidor_discreto(G, H, C, polos):
     st.caption("Com x_e = x - x(∞) e u_e = u - u(∞), a dinâmica fica em n+1 estados. "
                "É nela que a realimentação de estados atua.")
     Gh, Hh = sistema_aumentado_discreto(G, H)
-    mostrar_matriz(r"\widehat{G}", Gh)
-    mostrar_matriz(r"\widehat{H}", Hh)
+    mostrar_matriz_num(r"\widehat{G}", Gh)
+    mostrar_matriz_num(r"\widehat{H}", Hh)
 
     passo(2, "Testar a controlabilidade do sistema aumentado")
     st.caption("O seguidor só existe se (Gh, Hh) for controlável — é o 'se for possível' "
                "do enunciado. São n+1 colunas, não n. A tabela escreve W_c; aqui usamos "
                "Ŵ_c para deixar claro que a matriz é a do sistema aumentado.")
     Wh = matriz_controlabilidade(Gh, Hh)
-    mostrar_matriz(r"\widehat{W}_c", Wh)
+    mostrar_matriz_num(r"\widehat{W}_c", Wh)
     det_Wh = sp.simplify(Wh.det())
     posto = Wh.rank()
-    st.latex(r"\det(\widehat{W}_c) = " + sp.latex(det_Wh) +
+    st.latex(r"\det(\widehat{W}_c) \approx " + fmt_num(det_Wh) +
              r"\qquad \operatorname{posto}(\widehat{W}_c) = " + str(posto))
     if posto < n + 1:
         st.error(f"posto(Wh) = {posto} < {n + 1} → aumentado não controlável. "
@@ -222,50 +248,47 @@ def bloco_seguidor_discreto(G, H, C, polos):
     pd_z = sp.expand(sp.prod([z - p for p in polos]))
     coefs = sp.Poly(pd_z, z).all_coeffs()
     st.latex(r"\Delta_d(z) = " + sp.latex(pd_z))
-    st.latex(r", \quad ".join(rf"a_{{{i}}} = {sp.latex(coefs[i])}"
+    st.latex(r", \quad ".join(rf"a_{{{i}}} = {fmt_num(coefs[i])}"
                              for i in range(1, len(coefs))))
 
     passo(4, "Cálculo de q_c(Gh)")
     st.caption("Mesma combinação do polinômio desejado, com Gh no lugar de z.")
     qc = q_de_A(Gh, coefs)
-    st.latex(r"q_c(\widehat{G}) = " + latex_matriz(qc))
+    mostrar_matriz_num(r"q_c(\widehat{G})", qc)
 
     passo(5, "Matriz Wh e sua inversa")
-    mostrar_matriz(r"\widehat{W}_c^{-1}", Wh.inv())
+    mostrar_matriz_num(r"\widehat{W}_c^{-1}", Wh.inv())
 
     passo(6, "Ganho Khat do sistema aumentado")
     st.caption("Khat = -[0 ... 1] Wh^-1 q_c(Gh), como na tabela da lista. "
                "O sinal negativo já está embutido em `ackermann_k`.")
     Khat = ackermann_k(Gh, Hh, polos)
-    mostrar_matriz(r"\widehat{K}", Khat)
+    mostrar_matriz_num(r"\widehat{K}", Khat)
 
     passo(7, "Matriz M e conversão para k2 e k1")
     M = matriz_M(G, H, C)
-    mostrar_matriz("M", M)
+    mostrar_matriz_num("M", M)
     det_M = sp.simplify(M.det())
-    st.latex(r"\det(M) = " + sp.latex(det_M))
+    st.latex(r"\det(M) \approx " + fmt_num(det_M))
     if det_M == 0:
         st.error("M singular: a planta tem zero de transmissão em z = 1, "
                  "e a conversão para k2 e k1 não existe.")
         return None
-    mostrar_matriz(r"M^{-1}", M.inv())
+    mostrar_matriz_num(r"M^{-1}", M.inv())
     k2, k1, Khat = ganhos_seguidor_discreto(G, H, C, polos)
     e = sp.zeros(1, n + 1)
     e[0, n] = 1
-    mostrar_matriz(r"[0\;\cdots\;0\;1] - \widehat{K}", e - Khat)
+    mostrar_matriz_num(r"[0\;\cdots\;0\;1] - \widehat{K}", e - Khat)
     st.latex(r"[k_2\;\;k_1] = \left([0\;\cdots\;0\;1]-\widehat{K}\right)M^{-1}")
-    mostrar_matriz("k_2", k2)
-    st.latex(r"k_1 = " + sp.latex(k1))
+    mostrar_matriz_num("k_2", k2)
+    mostrar_valor("k_1", k1)
     st.latex(r"u(k) = -k_2 x(k) + k_1 v(k), \qquad v(k)=v(k-1)+r(k)-y(k)")
 
     passo(8, "Conferência: autovalores da malha fechada")
     st.caption("Montamos a matriz da eq. (7.46) e comparamos seu polinômio característico "
                "com o polinômio desejado.")
     Acl = malha_fechada_discreta(G, H, C, k2, k1)
-    if len(latex_matriz(Acl)) <= 300:
-        mostrar_matriz(r"A_{cl}", Acl)
-    else:
-        st.latex(r"A_{cl} \approx " + latex_matriz(sp.N(Acl, 6)))
+    mostrar_matriz_num(r"A_{cl}", Acl)
     eigs = autovalores(Acl)
     p_cl = sp.factor(sp.expand((z * sp.eye(n + 1) - Acl).det()))
     st.latex(r"\det(zI-A_{cl}) = " + sp.latex(p_cl))
