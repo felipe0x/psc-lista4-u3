@@ -73,6 +73,49 @@ def mostrar_matriz(nome, M):
     st.latex(nome + " = " + latex_matriz(M))
 
 
+def eh_numerico(expr):
+    """Verdadeiro quando a expressão não contém nenhuma variável livre."""
+    return not sp.sympify(expr).free_symbols
+
+
+def fmt_num(expr, casas=6):
+    """Valor numérico quando não há variáveis; caso contrário, forma exata."""
+    if eh_numerico(expr):
+        return sp.latex(sp.N(expr, casas)).replace(".0", "")
+    return sp.latex(expr)
+
+
+def mostrar_valor(nome, expr, casas=6):
+    """Escreve `nome = expr`, com aproximação quando expr é puramente numérica."""
+    if eh_numerico(expr):
+        st.latex(nome + r" \approx " + fmt_num(expr, casas))
+    else:
+        st.latex(nome + " = " + sp.latex(expr))
+
+
+def fmt_matriz(M, casas=6):
+    """LaTeX de matriz: aproximação se não houver variáveis, exato caso contrário."""
+    if all(eh_numerico(v) for v in M):
+        return latex_matriz(sp.N(M, casas)).replace(".0", "")
+    return latex_matriz(M)
+
+
+def mostrar_matriz_num(nome, M, casas=6):
+    """Matriz sem variáveis aparece só como aproximação numérica."""
+    if all(eh_numerico(v) for v in M):
+        st.latex(nome + r" \approx " + fmt_matriz(M, casas))
+    else:
+        mostrar_matriz(nome, M)
+
+
+def latex_polos(polos):
+    """Escreve os pólos com vírgula decimal e `i` em vez de `I`."""
+    return ", ".join(
+        sp.latex(sp.N(p, 6)).replace(".", "{,}").replace(" I", " i")
+        for p in polos
+    )
+
+
 # ---------------------------------------------------------------------------
 # 3. CONTAS DE CONTROLE (o núcleo matemático do programa)
 # ---------------------------------------------------------------------------
@@ -268,16 +311,16 @@ def bloco_controlabilidade(A, B):
     n = A.shape[0]
 
     # Mostra as colunas intermediárias para o leitor conferir as contas.
-    mostrar_matriz("B", B)
-    mostrar_matriz(r"AB", A * B)
-    mostrar_matriz(r"A^{2}B", A * A * B)
+    mostrar_matriz_num("B", B)
+    mostrar_matriz_num(r"AB", A * B)
+    mostrar_matriz_num(r"A^{2}B", A * A * B)
 
     U = matriz_controlabilidade(A, B)
-    mostrar_matriz("U", U)
+    mostrar_matriz_num("U", U)
 
     det_U = sp.simplify(U.det())        # determinante exato
     posto = U.rank()                    # posto (número de linhas independentes)
-    st.latex(r"\det(U) = " + sp.latex(det_U) + r"\qquad \operatorname{posto}(U) = " + str(posto))
+    st.latex(r"\det(U) \approx " + fmt_num(det_U) + r"\qquad \operatorname{posto}(U) = " + str(posto))
 
     if posto == n:
         st.success(f"posto(U) = {n} → sistema CONTROLÁVEL.")
@@ -292,16 +335,16 @@ def bloco_observabilidade(A, C):
                "a saída carrega informação suficiente para reconstruir o estado.")
     n = A.shape[0]
 
-    mostrar_matriz("C", C)
-    mostrar_matriz(r"CA", C * A)
-    mostrar_matriz(r"CA^{2}", C * A * A)
+    mostrar_matriz_num("C", C)
+    mostrar_matriz_num(r"CA", C * A)
+    mostrar_matriz_num(r"CA^{2}", C * A * A)
 
     V = matriz_observabilidade(A, C)
-    mostrar_matriz("V", V)
+    mostrar_matriz_num("V", V)
 
     det_V = sp.simplify(V.det())
     posto = V.rank()
-    st.latex(r"\det(V) = " + sp.latex(det_V) + r"\qquad \operatorname{posto}(V) = " + str(posto))
+    st.latex(r"\det(V) \approx " + fmt_num(det_V) + r"\qquad \operatorname{posto}(V) = " + str(posto))
 
     if posto == n:
         st.success(f"posto(V) = {n} → sistema OBSERVÁVEL.")
@@ -323,38 +366,39 @@ def bloco_projeto_k(A, B, polos):
     pd = polinomio_desejado(polos)
     st.latex(r"\Delta_d(s) = " + sp.latex(pd))
     coefs = sp.Poly(pd, s).all_coeffs()
-    st.latex(r"a_1 = " + sp.latex(coefs[1]) + r",\quad a_2 = " + sp.latex(coefs[2]) +
-             r",\quad a_3 = " + sp.latex(coefs[3]))
+    st.latex(r"a_1 = " + fmt_num(coefs[1]) + r",\quad a_2 = " + fmt_num(coefs[2]) +
+             r",\quad a_3 = " + fmt_num(coefs[3]))
 
     passo(2, "Cálculo de q_c(A)")
     st.caption("q_c(A) = A³ + a1·A² + a2·A + a3·I. É a mesma combinação do polinômio "
                "desejado, mas com a matriz A no lugar de s.")
-    mostrar_matriz(r"A^{2}", A ** 2)
-    mostrar_matriz(r"A^{3}", A ** 3)
+    mostrar_matriz_num(r"A^{2}", A ** 2)
+    mostrar_matriz_num(r"A^{3}", A ** 3)
     qc = q_de_A(A, coefs)
-    st.latex(r"q_c(A) = A^{3} + " + sp.latex(coefs[1]) + r"A^{2} + " +
-             sp.latex(coefs[2]) + r"A + " + sp.latex(coefs[3]) + r"I = " + latex_matriz(qc))
+    st.latex(r"q_c(A) = A^{3} + " + fmt_num(coefs[1]) + r"A^{2} + " +
+             fmt_num(coefs[2]) + r"A + " + fmt_num(coefs[3]) + r"I")
+    mostrar_matriz_num(r"q_c(A)", qc)
 
     passo(3, "Matriz U e sua inversa")
-    mostrar_matriz("U", U)
-    mostrar_matriz(r"U^{-1}", U.inv())
+    mostrar_matriz_num("U", U)
+    mostrar_matriz_num(r"U^{-1}", U.inv())
 
     passo(4, "Ganho K")
     st.caption("K = -[0 0 1]·U⁻¹·q_c(A). O vetor [0 0 1] seleciona a última linha do "
                "produto U⁻¹q_c(A).")
     e = sp.zeros(1, n)
     e[0, n - 1] = 1
-    mostrar_matriz(r"[0\;0\;1]\,U^{-1}", e * U.inv())
+    mostrar_matriz_num(r"[0\;0\;1]\,U^{-1}", e * U.inv())
     K = ackermann_k(A, B, polos)
-    mostrar_matriz("K", K)
+    mostrar_matriz_num("K", K)
 
     passo(5, "Conferência")
     st.caption("Calculamos os autovalores de A + BK. Eles devem coincidir com os pólos pedidos.")
     Acl = A + B * K
-    mostrar_matriz("A + BK", Acl)
+    mostrar_matriz_num("A + BK", Acl)
     eigs = autovalores(Acl)
     st.latex(r"\operatorname{eig}(A + BK) = " +
-             sp.latex(eigs))
+             latex_polos(eigs))
     if not mesmos_polos(eigs, polos):
         st.error("Os autovalores de A + BK NÃO coincidem com os pólos pedidos.")
     elif any(float(sp.re(sp.N(v))) >= 0 for v in eigs):
@@ -375,8 +419,8 @@ def bloco_projeto_l(A, C, polos):
     pd = polinomio_desejado(polos)
     st.latex(r"\Delta_o(s) = " + sp.latex(pd))
     coefs = sp.Poly(pd, s).all_coeffs()
-    st.latex(r"a_1 = " + sp.latex(coefs[1]) + r",\quad a_2 = " + sp.latex(coefs[2]) +
-             r",\quad a_3 = " + sp.latex(coefs[3]))
+    st.latex(r"a_1 = " + fmt_num(coefs[1]) + r",\quad a_2 = " + fmt_num(coefs[2]) +
+             r",\quad a_3 = " + fmt_num(coefs[3]))
 
     passo(2, "Cálculo de q_o(A)")
     st.caption("Mesma ideia do controlador, com os coeficientes do observador: "
@@ -385,24 +429,24 @@ def bloco_projeto_l(A, C, polos):
     st.latex(r"q_o(A) = " + latex_matriz(qo))
 
     passo(3, "Matriz V e sua inversa")
-    mostrar_matriz("V", V)
-    mostrar_matriz(r"V^{-1}", V.inv())
+    mostrar_matriz_num("V", V)
+    mostrar_matriz_num(r"V^{-1}", V.inv())
 
     passo(4, "Ganho L")
     st.caption("L = q_o(A)·V⁻¹·[0 0 1]ᵀ. Repare na dualidade: onde o controlador usa U⁻¹ "
                "à esquerda, o observador usa V⁻¹ e o vetor unitário vai à direita.")
     e = sp.zeros(n, 1)
     e[n - 1, 0] = 1
-    mostrar_matriz(r"V^{-1}[0\;0\;1]^{T}", V.inv() * e)
+    mostrar_matriz_num(r"V^{-1}[0\;0\;1]^{T}", V.inv() * e)
     L = ackermann_l(A, C, polos)
-    mostrar_matriz("L", L)
+    mostrar_matriz_num("L", L)
 
     passo(5, "Conferência")
     st.caption("Os autovalores de A - LC devem coincidir com os pólos pedidos.")
     Aobs = A - L * C
-    mostrar_matriz("A - LC", Aobs)
+    mostrar_matriz_num("A - LC", Aobs)
     eigs = autovalores(Aobs)
-    st.latex(r"\operatorname{eig}(A - LC) = " + sp.latex(eigs))
+    st.latex(r"\operatorname{eig}(A - LC) = " + latex_polos(eigs))
     if not mesmos_polos(eigs, polos):
         st.error("Os autovalores de A - LC NÃO coincidem com os pólos pedidos.")
     elif any(float(sp.re(sp.N(v))) >= 0 for v in eigs):
@@ -484,9 +528,9 @@ if __name__ == "__main__":
                     "matriz de controlabilidade e matriz de observabilidade.")
 
         st.subheader("Sistema 1")
-        mostrar_matriz("A", A1)
-        mostrar_matriz("B", B1)
-        mostrar_matriz("C", C1)
+        mostrar_matriz_num("A", A1)
+        mostrar_matriz_num("B", B1)
+        mostrar_matriz_num("C", C1)
         bloco_estabilidade(A1)
         bloco_controlabilidade(A1, B1)
         bloco_observabilidade(A1, C1)
@@ -494,9 +538,9 @@ if __name__ == "__main__":
         st.divider()
 
         st.subheader("Sistema 2")
-        mostrar_matriz("A", A2)
-        mostrar_matriz("B", B2)
-        mostrar_matriz("C", C2)
+        mostrar_matriz_num("A", A2)
+        mostrar_matriz_num("B", B2)
+        mostrar_matriz_num("C", C2)
         bloco_estabilidade(A2)
         bloco_controlabilidade(A2, B2)
         bloco_observabilidade(A2, C2)
@@ -505,9 +549,9 @@ if __name__ == "__main__":
     with aba2:
         st.header("Exercício 2 — projeto no Sistema 1")
         st.markdown("Sistema 1: mesmo $A$, $B$ e $C$ do exercício 1.")
-        mostrar_matriz("A", A1)
-        mostrar_matriz("B", B1)
-        mostrar_matriz("C", C1)
+        mostrar_matriz_num("A", A1)
+        mostrar_matriz_num("B", B1)
+        mostrar_matriz_num("C", C1)
 
         st.subheader("a) Realimentação de estados — pólos $-2 \\pm i$ e $-10$")
         bloco_projeto_k(A1, B1, POLOS_K)
@@ -521,9 +565,9 @@ if __name__ == "__main__":
     with aba3:
         st.header("Exercício 3 — projeto no Sistema 2")
         st.markdown("Sistema 2: mesmo $A$, $B$ e $C$ do exercício 1.")
-        mostrar_matriz("A", A2)
-        mostrar_matriz("B", B2)
-        mostrar_matriz("C", C2)
+        mostrar_matriz_num("A", A2)
+        mostrar_matriz_num("B", B2)
+        mostrar_matriz_num("C", C2)
 
         st.subheader("c) Realimentação de estados — pólos $-2 \\pm i$ e $-10$")
         bloco_projeto_k(A2, B2, POLOS_K)
@@ -548,9 +592,9 @@ if __name__ == "__main__":
         st.caption("A última linha de A recebe os coeficientes do denominador com sinal "
                    "trocado; B é a coluna unitária; C recebe os coeficientes do numerador "
                    "na ordem inversa (β3, β2, β1).")
-        mostrar_matriz("A", A4)
-        mostrar_matriz("B", B4)
-        mostrar_matriz("C", C4)
+        mostrar_matriz_num("A", A4)
+        mostrar_matriz_num("B", B4)
+        mostrar_matriz_num("C", C4)
 
         passo(3, "Conferir que a realização reproduz G(s)")
         st.caption("Calculamos C(sI - A)⁻¹B e comparamos com a função de transferência original.")
@@ -568,7 +612,7 @@ if __name__ == "__main__":
         st.caption("Antes de projetar, é preciso conferir observabilidade: sem ela, não existe L "
                    "que coloque os pólos onde quisermos.")
         V4 = matriz_observabilidade(A4, C4)
-        st.latex(r"\det(V) = " + sp.latex(sp.simplify(V4.det())) +
+        st.latex(r"\det(V) \approx " + fmt_num(sp.simplify(V4.det())) +
                  r"\qquad \operatorname{posto}(V) = " + str(V4.rank()))
         st.caption("det(V) ≠ 0 → sistema observável → o observador pedido é possível.")
         bloco_projeto_l(A4, C4, [-1, -1, -2])

@@ -59,6 +59,10 @@ import streamlit as st
 from app_lista1 import (
     latex_matriz,             # matriz sympy -> LaTeX
     mostrar_matriz,           # desenha "nome = matriz"
+    mostrar_matriz_num,       # matriz numérica -> aproximação
+    mostrar_valor,            # escalar numérico -> aproximação
+    fmt_num,                  # valor numérico ou forma exata
+    latex_polos,              # pólos com vírgula decimal
     passo,                    # cabeçalho "Passo n — título"
     matriz_controlabilidade,  # U = [B AB ... A^(n-1)B], serve para Wh
     q_de_A,                   # q(A) = A^m + a1 A^(m-1) + ... + am I
@@ -149,42 +153,6 @@ def malha_fechada_discreta(G, H, C, k2, k1):
 def estavel_discreto(polos):
     """Todo pólo deve ter módulo menor que 1 (disco unitário)."""
     return all(abs(complex(sp.N(p))) < 1 for p in polos)
-
-
-def latex_polos(polos):
-    """Escreve os pólos com vírgula decimal e `i` em vez de `I`."""
-    return ", ".join(
-        sp.latex(sp.N(p, 6)).replace(".", "{,}").replace(" I", " i")
-        for p in polos
-    )
-
-
-def eh_numerico(expr):
-    """Verdadeiro quando a expressão não contém nenhuma variável livre."""
-    return not sp.sympify(expr).free_symbols
-
-
-def fmt_num(expr, casas=6):
-    """Mostra só o valor numérico quando não há variáveis; senão mantém a forma exata."""
-    if eh_numerico(expr):
-        return sp.latex(sp.N(expr, casas))
-    return sp.latex(expr)
-
-
-def mostrar_valor(nome, expr, casas=6):
-    """Escreve `nome = expr`, com aproximação quando expr é puramente numérica."""
-    if eh_numerico(expr):
-        st.latex(nome + r" \approx " + fmt_num(expr, casas))
-    else:
-        st.latex(nome + " = " + sp.latex(expr))
-
-
-def mostrar_matriz_num(nome, M, casas=6):
-    """Matriz sem variáveis aparece só como aproximação numérica."""
-    if all(eh_numerico(v) for v in M):
-        st.latex(nome + r" \approx " + latex_matriz(sp.N(M, casas)))
-    else:
-        mostrar_matriz(nome, M)
 
 
 # ---------------------------------------------------------------------------
@@ -395,9 +363,9 @@ if __name__ == "__main__":
 
     with aba2:
         st.header("Exercício 2 — seguidor no sistema 3×3")
-        mostrar_matriz("G", G2)
-        mostrar_matriz("H", H2)
-        mostrar_matriz("C", C2)
+        mostrar_matriz_num("G", G2)
+        mostrar_matriz_num("H", H2)
+        mostrar_matriz_num("C", C2)
 
         st.subheader("Seguidor de degrau — pólos ±0,5 ± 0,5i")
         st.caption("A planta tem n = 3, então o aumentado tem 4 estados. "
