@@ -16,3 +16,7 @@ diretório. O arquivo principal no Streamlit Community Cloud é
 `app_lista4.py`.
 
 Aluno: Felipe Rocha Silva.
+
+## Deploy
+
+App publicado: https://psc-lista4-u3.streamlit.app/
