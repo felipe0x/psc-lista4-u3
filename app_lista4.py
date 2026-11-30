@@ -151,6 +151,14 @@ def estavel_discreto(polos):
     return all(abs(complex(sp.N(p))) < 1 for p in polos)
 
 
+def latex_polos(polos):
+    """Escreve os pólos com vírgula decimal e `i` em vez de `I`."""
+    return ", ".join(
+        sp.latex(sp.N(p, 6)).replace(".", "{,}").replace(" I", " i")
+        for p in polos
+    )
+
+
 # ---------------------------------------------------------------------------
 # 3. BLOCOS DE APRESENTAÇÃO
 # ---------------------------------------------------------------------------
@@ -251,12 +259,20 @@ def bloco_seguidor_discreto(G, H, C, polos):
     st.latex(r"u(k) = -k_2 x(k) + k_1 v(k), \qquad v(k)=v(k-1)+r(k)-y(k)")
 
     passo(8, "Conferência: autovalores da malha fechada")
-    st.caption("Montamos a matriz da eq. (7.46) e comparamos seus autovalores com os pólos pedidos.")
+    st.caption("Montamos a matriz da eq. (7.46) e comparamos seu polinômio característico "
+               "com o polinômio desejado.")
     Acl = malha_fechada_discreta(G, H, C, k2, k1)
-    mostrar_matriz(r"A_{cl}", Acl)
+    if len(latex_matriz(Acl)) <= 300:
+        mostrar_matriz(r"A_{cl}", Acl)
+    else:
+        st.latex(r"A_{cl} \approx " + latex_matriz(sp.N(Acl, 6)))
     eigs = autovalores(Acl)
-    st.latex(r"\operatorname{eig}(A_{cl}) \approx " +
-             ", ".join(sp.latex(sp.N(v, 6)) for v in eigs))
+    p_cl = sp.factor(sp.expand((z * sp.eye(n + 1) - Acl).det()))
+    st.latex(r"\det(zI-A_{cl}) = " + sp.latex(p_cl))
+    if mesmos_polos(eigs, polos):
+        st.latex(r"\operatorname{eig}(A_{cl}) = " + latex_polos(eigs))
+    else:
+        st.latex(r"\operatorname{eig}(A_{cl}) \approx " + latex_polos(eigs))
     if not mesmos_polos(eigs, polos):
         st.error("Os autovalores de A_cl não coincidem com os pólos pedidos — "
                  "confira o acoplamento dos sinais na conversão dos ganhos.")
